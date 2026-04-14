@@ -3,603 +3,736 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>WindSound — Modelagem Acústica para Energia Eólica</title>
-<meta name="description" content="Plataforma de modelagem de impacto acústico para EIA de parques eólicos. ISO 9613-2, ABNT NBR 10151, Monte Carlo Climatológico com dados reais NASA POWER ERA5.">
+<title>WindSound — Modelagem acústica e decisão operacional para parques eólicos</title>
+<meta name="description" content="WindSound ajuda developers e consultorias ambientais a modelar impactos acústicos, planejar medições de ruído de fundo e transformar análises de EIA em decisões ambientais e operacionais defensáveis.">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
 <style>
   *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
-
   :root {
-    --bg:       #070E1A;
-    --surface:  #0D1829;
-    --border:   rgba(0,200,255,0.12);
-    --accent:   #00C8FF;
-    --accent2:  #1E88E5;
-    --white:    #F0F4FF;
-    --muted:    #6A7A94;
-    --green:    #00E5A0;
-    --mono:     'DM Mono', monospace;
-    --sans:     'Syne', sans-serif;
+    --bg:#070E1A;
+    --surface:#0D1829;
+    --surface2:#111F34;
+    --border:rgba(0,200,255,0.12);
+    --accent:#00C8FF;
+    --accent2:#1E88E5;
+    --white:#F0F4FF;
+    --muted:#8EA0BD;
+    --muted2:#6A7A94;
+    --green:#00E5A0;
+    --danger:#FF7E8B;
+    --mono:'DM Mono', monospace;
+    --sans:'Syne', sans-serif;
+    --max:1180px;
   }
-
-  html { scroll-behavior: smooth; }
-
+  html { scroll-behavior:smooth; }
   body {
-    background: var(--bg);
-    color: var(--white);
-    font-family: var(--sans);
-    overflow-x: hidden;
-    line-height: 1.6;
+    background: radial-gradient(circle at top, rgba(0,200,255,0.08), transparent 35%), var(--bg);
+    color:var(--white);
+    font-family:var(--sans);
+    line-height:1.6;
+    overflow-x:hidden;
   }
-
-  /* ── Grid background ── */
   body::before {
-    content: '';
-    position: fixed;
-    inset: 0;
-    background-image:
-      linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
-    background-size: 60px 60px;
-    pointer-events: none;
-    z-index: 0;
+    content:'';
+    position:fixed; inset:0;
+    background-image:linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+    background-size:60px 60px;
+    pointer-events:none; z-index:0;
   }
-
-  /* ── Nav ── */
+  img { max-width:100%; display:block; }
+  a { color:inherit; }
+  .container { width:min(var(--max), calc(100% - 40px)); margin:0 auto; position:relative; z-index:1; }
+  .eyebrow {
+    font-family:var(--mono); font-size:11px; letter-spacing:2px; text-transform:uppercase; color:var(--accent);
+  }
+  .section-title { font-size:clamp(28px, 4vw, 52px); line-height:1.08; letter-spacing:-1.2px; font-weight:800; margin:14px 0 16px; }
+  .section-sub { color:var(--muted); max-width:760px; font-size:18px; }
   nav {
-    position: fixed;
-    top: 0; left: 0; right: 0;
-    z-index: 100;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 20px 48px;
-    background: rgba(7,14,26,0.85);
-    backdrop-filter: blur(12px);
-    border-bottom: 1px solid var(--border);
+    position:sticky; top:0; z-index:100;
+    background:rgba(7,14,26,0.82);
+    backdrop-filter:blur(14px);
+    border-bottom:1px solid var(--border);
   }
-
+  .nav-inner { width:min(var(--max), calc(100% - 40px)); margin:0 auto; padding:18px 0; display:flex; justify-content:space-between; align-items:center; gap:18px; }
   .logo {
-    display: flex;
-    align-items: center;
-    gap: 0;
-    text-decoration: none;
-    background: #0D1B2A;
-    border-radius: 6px;
-    padding: 5px 10px 5px 6px;
+    display:flex; align-items:center; gap:10px; text-decoration:none;
+    background:#0D1B2A; border-radius:8px; padding:6px 12px 6px 8px;
   }
-
-  .logo-icon {
-    display: flex; align-items: center; justify-content: center;
-    margin-right: 8px;
-    flex-shrink: 0;
-  }
-
-  .logo-text-wrap {
-    display: flex;
-    flex-direction: column;
-    gap: 1px;
-  }
-
-  .logo-wordmark {
-    font-family: var(--sans);
-    font-weight: 800;
-    font-size: 16px;
-    letter-spacing: 2px;
-    line-height: 1;
-    color: #FFFFFF;
-  }
-
-  .logo-wordmark span { color: var(--accent); }
-
-  .logo-sub {
-    font-family: var(--mono);
-    font-size: 7.5px;
-    letter-spacing: 2.5px;
-    color: var(--accent);
-    opacity: 0.9;
-    line-height: 1;
-  }
-
+  .logo-text-wrap { display:flex; flex-direction:column; gap:2px; }
+  .logo-wordmark { font-weight:800; font-size:16px; letter-spacing:2px; color:#fff; }
+  .logo-wordmark span { color:var(--accent); }
+  .logo-sub { font-family:var(--mono); font-size:7px; letter-spacing:2.8px; color:var(--accent); }
+  .nav-links { display:flex; gap:22px; align-items:center; }
+  .nav-links a { text-decoration:none; color:var(--muted); font-family:var(--mono); font-size:11px; letter-spacing:1px; text-transform:uppercase; }
+  .nav-links a:hover { color:var(--accent); }
   .nav-cta {
-    background: transparent;
-    border: 1px solid var(--accent);
-    color: var(--accent);
-    font-family: var(--mono);
-    font-size: 12px;
-    padding: 8px 20px;
-    border-radius: 4px;
-    cursor: pointer;
-    letter-spacing: 1px;
-    text-decoration: none;
-    transition: all 0.2s;
+    background:var(--accent); color:var(--bg); text-decoration:none; border-radius:8px;
+    padding:10px 16px; font-weight:800; font-size:13px; letter-spacing:.6px;
+    box-shadow:0 10px 30px rgba(0,200,255,0.14);
   }
-
-  .nav-cta:hover {
-    background: var(--accent);
-    color: var(--bg);
-  }
-
-  /* ── Hero ── */
-  .hero {
-    position: relative;
-    z-index: 1;
-    min-height: 100vh;
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    text-align: center;
-    padding: 120px 24px 80px;
-  }
-
+  .hero { padding:84px 0 50px; }
+  .hero-grid { display:grid; grid-template-columns:1.05fr .95fr; gap:34px; align-items:center; }
   .hero-badge {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: var(--accent);
-    border: 1px solid var(--border);
-    background: rgba(0,200,255,0.06);
-    padding: 6px 16px;
-    border-radius: 100px;
-    margin-bottom: 32px;
-    animation: fadeUp 0.6s ease both;
+    display:inline-flex; align-items:center; gap:8px;
+    font-family:var(--mono); font-size:11px; letter-spacing:2px; color:var(--accent);
+    border:1px solid var(--border); background:rgba(0,200,255,0.06);
+    padding:6px 14px; border-radius:999px; margin-bottom:24px;
   }
-
   .hero-badge::before {
-    content: '';
-    width: 6px; height: 6px;
-    background: var(--green);
-    border-radius: 50%;
-    animation: pulse 2s infinite;
+    content:''; width:7px; height:7px; border-radius:999px; background:var(--green);
+    box-shadow:0 0 14px rgba(0,229,160,.8);
   }
-
-  @keyframes pulse {
-    0%, 100% { opacity: 1; transform: scale(1); }
-    50% { opacity: 0.5; transform: scale(1.4); }
-  }
-
   h1 {
-    font-size: clamp(42px, 7vw, 80px);
-    font-weight: 800;
-    line-height: 1.05;
-    letter-spacing: -2px;
-    margin-bottom: 24px;
-    animation: fadeUp 0.6s 0.1s ease both;
+    font-size:clamp(42px,7vw,82px); line-height:.98; letter-spacing:-2px; font-weight:800; margin-bottom:22px;
+  }
+  h1 .accent { color:var(--accent); }
+  .hero-copy p { color:var(--muted); font-size:19px; max-width:650px; margin-bottom:30px; }
+  .hero-points { display:grid; grid-template-columns:repeat(3,1fr); gap:14px; margin-bottom:28px; }
+  .hero-point {
+    background:rgba(255,255,255,0.02); border:1px solid var(--border); border-radius:14px; padding:16px 14px;
+  }
+  .hero-point strong { display:block; font-size:14px; margin-bottom:6px; }
+  .hero-point span { font-family:var(--mono); color:var(--muted); font-size:11px; line-height:1.6; }
+  .hero-actions { display:flex; gap:12px; flex-wrap:wrap; }
+  .btn-primary, .btn-secondary {
+    display:inline-flex; align-items:center; justify-content:center; text-decoration:none; border-radius:10px; padding:14px 18px;
+    font-weight:700; font-size:14px; letter-spacing:.4px;
+  }
+  .btn-primary { background:var(--accent); color:var(--bg); }
+  .btn-secondary { border:1px solid var(--border); color:var(--white); background:rgba(255,255,255,.02); }
+  .hero-visual {
+    position:relative;
+    border:1px solid var(--border); background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    border-radius:22px; padding:14px; box-shadow:0 30px 80px rgba(0,0,0,.35);
+  }
+  .hero-visual img { border-radius:14px; }
+  .floating-card {
+    position:absolute; left:24px; bottom:24px; max-width:320px;
+    background:rgba(4,10,20,.88); border:1px solid rgba(0,200,255,.16); border-radius:16px; padding:16px;
+    box-shadow:0 15px 40px rgba(0,0,0,.35);
+  }
+  .floating-card .kicker { font-family:var(--mono); font-size:10px; color:var(--accent); letter-spacing:1.5px; margin-bottom:8px; text-transform:uppercase; }
+  .floating-card strong { display:block; font-size:18px; margin-bottom:6px; }
+  .floating-card p { color:var(--muted); font-size:14px; line-height:1.5; }
+  .logos-strip {
+    margin-top:28px; display:flex; flex-wrap:wrap; gap:14px; align-items:center;
+    font-family:var(--mono); color:var(--muted2); font-size:11px; letter-spacing:1.4px; text-transform:uppercase;
+  }
+  .chip {
+    border:1px solid var(--border); background:rgba(0,200,255,0.04); border-radius:999px; padding:8px 12px;
   }
 
-  h1 em {
-    font-style: normal;
-    color: var(--accent);
+  section { padding:84px 0; }
+  .problem-grid, .solution-grid, .audience-grid, .steps-grid, .faq-grid, .footer-grid { display:grid; gap:18px; }
+  .problem-grid { grid-template-columns:repeat(3,1fr); margin-top:30px; }
+  .card {
+    background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    border:1px solid var(--border); border-radius:18px; padding:24px;
+  }
+  .card .tag { font-family:var(--mono); color:var(--accent); font-size:10px; letter-spacing:1.7px; text-transform:uppercase; margin-bottom:10px; }
+  .card h3 { font-size:22px; line-height:1.1; margin-bottom:10px; }
+  .card p { color:var(--muted); font-size:15px; }
+
+  .solution-grid { grid-template-columns:1.15fr .85fr; align-items:start; margin-top:30px; }
+  .stack { display:grid; gap:16px; }
+  .stack-item { display:grid; grid-template-columns:72px 1fr; gap:18px; align-items:start; }
+  .num {
+    width:60px; height:60px; border-radius:16px; border:1px solid rgba(0,200,255,.18);
+    display:flex; align-items:center; justify-content:center; font-weight:800; font-size:20px;
+    color:var(--accent); background:rgba(0,200,255,.06);
+  }
+  .stack-item h4 { font-size:22px; margin-bottom:8px; }
+  .stack-item p { color:var(--muted); }
+  .metric-boxes { display:grid; grid-template-columns:repeat(2,1fr); gap:14px; margin-top:16px; }
+  .metric {
+    background:#09111d; border:1px solid rgba(0,200,255,.14); border-radius:14px; padding:18px;
+  }
+  .metric .k { font-family:var(--mono); color:var(--muted2); font-size:10px; letter-spacing:1.6px; text-transform:uppercase; margin-bottom:8px; }
+  .metric .v { font-size:28px; font-weight:800; color:var(--green); }
+
+  .product-flow { display:grid; grid-template-columns:repeat(3,1fr); gap:20px; margin-top:34px; }
+  .product-shot {
+    background:linear-gradient(180deg, rgba(255,255,255,.03), rgba(255,255,255,.01));
+    border:1px solid var(--border); border-radius:20px; overflow:hidden;
+  }
+  .product-shot img { aspect-ratio:16/11; object-fit:cover; width:100%; }
+  .product-copy { padding:18px 18px 20px; }
+  .product-copy .step { font-family:var(--mono); font-size:10px; color:var(--accent); letter-spacing:1.8px; text-transform:uppercase; margin-bottom:8px; }
+  .product-copy h3 { font-size:24px; margin-bottom:10px; line-height:1.08; }
+  .product-copy p { color:var(--muted); font-size:15px; }
+  .image-note {
+    display:inline-block; margin-top:14px; padding:8px 10px; border-radius:999px;
+    border:1px solid rgba(0,200,255,.14); background:rgba(0,200,255,.04);
+    font-family:var(--mono); font-size:10px; letter-spacing:1.2px; color:var(--white);
   }
 
-  .hero-sub {
-    font-size: clamp(16px, 2.5vw, 20px);
-    color: var(--muted);
-    max-width: 560px;
-    margin: 0 auto 48px;
-    font-weight: 400;
-    line-height: 1.7;
-    animation: fadeUp 0.6s 0.2s ease both;
-  }
+  .audience-grid { grid-template-columns:repeat(3,1fr); margin-top:30px; }
+  .audience-grid ul { list-style:none; display:grid; gap:10px; margin-top:14px; }
+  .audience-grid li { color:var(--muted); font-size:14px; padding-left:18px; position:relative; }
+  .audience-grid li::before { content:'+'; position:absolute; left:0; color:var(--accent); }
 
-  @keyframes fadeUp {
-    from { opacity: 0; transform: translateY(20px); }
-    to   { opacity: 1; transform: translateY(0); }
-  }
+  .steps-grid { grid-template-columns:repeat(4,1fr); margin-top:30px; }
+  .step-card .mini { font-family:var(--mono); color:var(--accent); font-size:10px; letter-spacing:1.6px; text-transform:uppercase; margin-bottom:10px; }
+  .step-card h4 { font-size:20px; margin-bottom:10px; }
+  .step-card p { color:var(--muted); font-size:14px; }
 
-  /* ── Form ── */
-  .form-wrap {
-    width: 100%;
-    max-width: 480px;
-    animation: fadeUp 0.6s 0.3s ease both;
+  .proof { border-top:1px solid var(--border); border-bottom:1px solid var(--border); background:rgba(0,200,255,.03); }
+  .proof-grid { display:grid; grid-template-columns:1fr 1fr; gap:22px; align-items:start; }
+  .proof-list { display:grid; gap:16px; }
+  .proof-item { padding:18px 0; border-bottom:1px solid rgba(255,255,255,.06); }
+  .proof-item:last-child { border-bottom:0; }
+  .proof-item strong { display:block; font-size:18px; margin-bottom:6px; }
+  .proof-item span { color:var(--muted); }
+
+  .faq-grid { grid-template-columns:1fr 1fr; margin-top:28px; }
+  .faq-item h4 { font-size:18px; margin-bottom:8px; }
+  .faq-item p { color:var(--muted); font-size:14px; }
+
+  .cta-section {
+    padding-top:40px;
   }
+  .cta-box {
+    background:linear-gradient(180deg, rgba(0,200,255,.08), rgba(255,255,255,.02));
+    border:1px solid rgba(0,200,255,.18); border-radius:26px; padding:34px;
+    display:grid; grid-template-columns:1.1fr .9fr; gap:24px; align-items:center;
+  }
+  .cta-box h2 { font-size:clamp(28px,4vw,48px); line-height:1.05; margin:10px 0 14px; }
+  .cta-box p { color:var(--muted); font-size:17px; max-width:620px; }
 
   .form-card {
-    background: var(--surface);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    padding: 32px;
+    background:rgba(4,10,20,.72); border:1px solid rgba(0,200,255,.16); border-radius:18px; padding:24px;
   }
-
-  .form-title {
-    font-family: var(--mono);
-    font-size: 11px;
-    letter-spacing: 2px;
-    color: var(--accent);
-    margin-bottom: 20px;
-    text-align: left;
-  }
-
-  .field {
-    margin-bottom: 14px;
-  }
-
+  .form-title { font-family:var(--mono); font-size:11px; letter-spacing:2px; color:var(--accent); margin-bottom:18px; }
+  .field { margin-bottom:12px; }
   .field label {
-    display: block;
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    color: var(--muted);
-    margin-bottom: 6px;
+    display:block; font-family:var(--mono); font-size:10px; letter-spacing:1.3px; color:var(--muted2); margin-bottom:6px;
   }
-
-  .field input, .field select {
-    width: 100%;
-    background: rgba(0,0,0,0.3);
-    border: 1px solid rgba(0,200,255,0.2);
-    border-radius: 6px;
-    color: var(--white);
-    font-family: var(--mono);
-    font-size: 13px;
-    padding: 10px 14px;
-    outline: none;
-    transition: border-color 0.2s;
-    appearance: none;
+  .field input, .field select, .field textarea {
+    width:100%; background:#08101b; border:1px solid rgba(0,200,255,.2); border-radius:10px;
+    color:var(--white); font-family:var(--mono); font-size:13px; padding:12px 14px; outline:none;
   }
-
-  .field input::placeholder { color: rgba(106,122,148,0.6); }
-
-  .field input:focus, .field select:focus {
-    border-color: var(--accent);
-  }
-
-  .field select {
-    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300C8FF' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
-    background-repeat: no-repeat;
-    background-position: right 12px center;
-    padding-right: 36px;
-    cursor: pointer;
-  }
-
-  .field select option { background: #0D1829; }
-
+  .field textarea { min-height:96px; resize:vertical; }
   .submit-btn {
-    width: 100%;
-    background: var(--accent);
-    color: var(--bg);
-    border: none;
-    border-radius: 6px;
-    font-family: var(--sans);
-    font-weight: 700;
-    font-size: 14px;
-    letter-spacing: 1px;
-    padding: 14px;
-    cursor: pointer;
-    margin-top: 8px;
-    transition: all 0.2s;
-    position: relative;
-    overflow: hidden;
+    width:100%; border:0; border-radius:10px; padding:14px; cursor:pointer;
+    background:var(--accent); color:var(--bg); font-weight:800; font-size:14px; margin-top:4px;
   }
-
-  .submit-btn:hover { background: #33D4FF; transform: translateY(-1px); }
-  .submit-btn:active { transform: translateY(0); }
-
-  .form-note {
-    font-family: var(--mono);
-    font-size: 10px;
-    color: var(--muted);
-    text-align: center;
-    margin-top: 14px;
-    letter-spacing: 0.5px;
-  }
-
-  /* ── Success state ── */
-  .success-msg {
-    display: none;
-    text-align: center;
-    padding: 20px 0;
-  }
-
+  .form-note { font-family:var(--mono); font-size:10px; color:var(--muted2); margin-top:12px; text-align:center; }
+  .success-msg { display:none; text-align:center; padding:18px 6px; }
   .success-msg .check {
-    width: 48px; height: 48px;
-    border: 2px solid var(--green);
-    border-radius: 50%;
-    display: flex; align-items: center; justify-content: center;
-    margin: 0 auto 16px;
-    font-size: 20px;
+    width:52px; height:52px; border-radius:50%; border:2px solid var(--green); display:flex; align-items:center; justify-content:center;
+    margin:0 auto 14px; color:var(--green); font-size:22px;
   }
+  footer { border-top:1px solid var(--border); padding:24px 0 36px; }
+  .footer-grid { grid-template-columns:1fr auto; align-items:center; }
+  .footer-links { display:flex; gap:22px; flex-wrap:wrap; }
+  .footer-links a { text-decoration:none; color:var(--muted); font-family:var(--mono); font-size:11px; }
+  .footer-links a:hover { color:var(--accent); }
 
-  .success-msg h3 {
-    font-size: 18px;
-    font-weight: 700;
-    margin-bottom: 8px;
-    color: var(--green);
+  @media (max-width: 1050px) {
+    .hero-grid, .solution-grid, .cta-box, .proof-grid { grid-template-columns:1fr; }
+    .product-flow, .problem-grid, .audience-grid, .steps-grid, .faq-grid { grid-template-columns:1fr 1fr; }
+    .hero-points { grid-template-columns:1fr; }
   }
-
-  .success-msg p {
-    font-family: var(--mono);
-    font-size: 12px;
-    color: var(--muted);
-    line-height: 1.6;
-  }
-
-  /* ── Features strip ── */
-  .features {
-    position: relative;
-    z-index: 1;
-    padding: 80px 48px;
-    max-width: 1100px;
-    margin: 0 auto;
-  }
-
-  .features-label {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 3px;
-    color: var(--muted);
-    text-align: center;
-    margin-bottom: 48px;
-  }
-
-  .features-grid {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
-    gap: 1px;
-    background: var(--border);
-    border: 1px solid var(--border);
-    border-radius: 12px;
-    overflow: hidden;
-  }
-
-  .feature-item {
-    background: var(--surface);
-    padding: 28px 24px;
-    transition: background 0.2s;
-  }
-
-  .feature-item:hover { background: rgba(0,200,255,0.05); }
-
-  .feature-tag {
-    font-family: var(--mono);
-    font-size: 9px;
-    letter-spacing: 2px;
-    color: var(--accent);
-    margin-bottom: 10px;
-  }
-
-  .feature-title {
-    font-size: 15px;
-    font-weight: 700;
-    margin-bottom: 8px;
-    color: var(--white);
-  }
-
-  .feature-desc {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    line-height: 1.7;
-  }
-
-  /* ── Normas strip ── */
-  .normas {
-    position: relative;
-    z-index: 1;
-    border-top: 1px solid var(--border);
-    border-bottom: 1px solid var(--border);
-    padding: 20px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 40px;
-    flex-wrap: wrap;
-    background: rgba(0,200,255,0.02);
-  }
-
-  .norma-tag {
-    font-family: var(--mono);
-    font-size: 10px;
-    letter-spacing: 1.5px;
-    color: var(--muted);
-  }
-
-  .norma-sep { color: var(--border); }
-
-  /* ── Footer ── */
-  footer {
-    position: relative;
-    z-index: 1;
-    padding: 32px 48px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    border-top: 1px solid var(--border);
-    flex-wrap: wrap;
-    gap: 12px;
-  }
-
-  footer .logo-text { font-size: 14px; }
-
-  .footer-links {
-    display: flex;
-    gap: 24px;
-  }
-
-  .footer-links a {
-    font-family: var(--mono);
-    font-size: 11px;
-    color: var(--muted);
-    text-decoration: none;
-    letter-spacing: 0.5px;
-    transition: color 0.2s;
-  }
-
-  .footer-links a:hover { color: var(--accent); }
-
-  /* ── Waveform decoration ── */
-  .wave-deco {
-    position: absolute;
-    bottom: -1px;
-    left: 0; right: 0;
-    height: 120px;
-    opacity: 0.15;
-    pointer-events: none;
-  }
-
-  @media (max-width: 600px) {
-    nav { padding: 16px 20px; }
-    .hero { padding: 100px 20px 60px; }
-    .features { padding: 60px 20px; }
-    .normas { padding: 16px 20px; gap: 16px; }
-    footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
+  @media (max-width: 700px) {
+    .nav-links { display:none; }
+    .product-flow, .problem-grid, .audience-grid, .steps-grid, .faq-grid, .footer-grid { grid-template-columns:1fr; }
+    .container, .nav-inner { width:min(var(--max), calc(100% - 24px)); }
+    .hero { padding-top:54px; }
+    .floating-card { position:static; margin-top:14px; max-width:none; }
+    .metric-boxes { grid-template-columns:1fr; }
   }
 </style>
 </head>
 <body>
 
-<!-- Nav -->
 <nav>
-  <a href="#" class="logo">
-    <div class="logo-icon">
+  <div class="nav-inner">
+    <a href="#" class="logo">
       <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2" fill="none"/>
-        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" fill="none" opacity="0.6"/>
-        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8" fill="none"/>
+        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2"/>
+        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" opacity="0.6"/>
+        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8"/>
         <line x1="2" y1="14" x2="26" y2="14" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
         <line x1="14" y1="2" x2="14" y2="26" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
       </svg>
+      <div class="logo-text-wrap">
+        <span class="logo-wordmark">WIND<span>SOUND</span></span>
+        <span class="logo-sub">ACOUSTIC IMPACT INTELLIGENCE</span>
+      </div>
+    </a>
+    <div class="nav-links">
+      <a href="#problema">Problema</a>
+      <a href="#produto">Produto</a>
+      <a href="#publicos">Aplicações</a>
+      <a href="#faq">FAQ</a>
     </div>
-    <div class="logo-text-wrap">
-      <span class="logo-wordmark">WIND<span>SOUND</span></span>
-      <span class="logo-sub">ACOUSTIC IMPACT MODELING</span>
-    </div>
-  </a>
-  <a href="#demo" class="nav-cta">Solicitar demo</a>
+    <a href="#demo" class="nav-cta">Solicitar demo</a>
+  </div>
 </nav>
 
-<!-- Hero -->
 <section class="hero">
-  <div class="hero-badge">PLATAFORMA EM ACESSO ANTECIPADO</div>
+  <div class="container hero-grid">
+    <div class="hero-copy">
+      <div class="hero-badge">Plataforma em acesso antecipado</div>
+      <h1>
+        Reduza curtailment.<br>
+        Melhore compliance.<br>
+        <span class="accent">Decida com precisão.</span>
+      </h1>
+      <p>
+        O WindSound ajuda developers e consultorias a identificar exatamente onde,
+        quando e por que impactos acústicos ocorrem — com modelagem ISO 9613-2,
+        análise por turbina e mitigação operacional direcionada.
+      </p>
 
-  <h1>
-    EIA acústico eólico.<br>
-    <em>Do dado ao relatório</em><br>
-    em minutos.
-  </h1>
-
-  <p class="hero-sub">
-    Modelagem ISO 9613-2 · ABNT NBR 10151 · Monte Carlo Climatológico
-    com dados reais NASA POWER ERA5 · SmartCurtailment operacional.
-    Tudo numa plataforma desenvolvida para o mercado brasileiro.
-  </p>
-
-  <!-- Form -->
-  <div class="form-wrap" id="demo">
-    <div class="form-card">
-      <div class="form-title">▸ SOLICITAR DEMO GRATUITA</div>
-
-      <form id="lead-form">
-        <div class="field">
-          <label>NOME COMPLETO</label>
-          <input type="text" name="nome" placeholder="Thiago Lefebure" required>
+      <div class="hero-points">
+        <div class="hero-point">
+          <strong>Identifique o problema real</strong>
+          <span>Heatmaps, receptores críticos e leitura rápida do risco.</span>
         </div>
-        <div class="field">
-          <label>EMAIL PROFISSIONAL</label>
-          <input type="email" name="email" placeholder="thiago@empresa.com.br" required>
+        <div class="hero-point">
+          <strong>Entenda o que mais pesa</strong>
+          <span>Contribuição por turbina, condição meteorológica e janela horária.</span>
         </div>
-        <div class="field">
-          <label>EMPRESA</label>
-          <input type="text" name="empresa" placeholder="Consultoria / Desenvolvedor eólico" required>
+        <div class="hero-point">
+          <strong>Otimize a operação</strong>
+          <span>Mitigação direcionada com estimativa de perda de AEP.</span>
         </div>
-        <div class="field">
-          <label>PERFIL</label>
-          <select name="perfil" required>
-            <option value="" disabled selected>Seleccionar</option>
-            <option value="consultoria">Consultoria ambiental</option>
-            <option value="desenvolvedor">Desenvolvedor eólico</option>
-            <option value="ibama">Órgão ambiental / IBAMA</option>
-            <option value="outro">Outro</option>
-          </select>
-        </div>
-        <button type="submit" class="submit-btn">Solicitar demo gratuita →</button>
-      </form>
-
-      <div class="success-msg" id="success">
-        <div class="check">✓</div>
-        <h3>Pedido recebido.</h3>
-        <p>Entraremos em contacto em 24 horas<br>para agendar a sua demo.</p>
       </div>
 
-      <p class="form-note">Sem compromisso · Demo de 30 min por videochamada</p>
-    </div>
-  </div>
+      <div class="hero-actions">
+        <a href="#demo" class="btn-primary">Solicitar demo</a>
+        <a href="#produto" class="btn-secondary">Ver a plataforma</a>
+      </div>
 
-  <!-- Wave decoration -->
-  <svg class="wave-deco" viewBox="0 0 1200 120" preserveAspectRatio="none">
-    <path d="M0,60 Q100,20 200,60 Q300,100 400,60 Q500,20 600,60 Q700,100 800,60 Q900,20 1000,60 Q1100,100 1200,60 L1200,120 L0,120 Z" fill="#00C8FF"/>
-  </svg>
-</section>
-
-<!-- Normas strip -->
-<div class="normas">
-  <span class="norma-tag">ISO 9613-2:1996</span>
-  <span class="norma-sep">·</span>
-  <span class="norma-tag">ABNT NBR 10151:2019</span>
-  <span class="norma-sep">·</span>
-  <span class="norma-tag">IEC 61400-11:2012</span>
-  <span class="norma-sep">·</span>
-  <span class="norma-tag">NASA POWER ERA5</span>
-  <span class="norma-sep">·</span>
-  <span class="norma-tag">ABNT NBR IEC 61400-11-2</span>
-</div>
-
-<!-- Features -->
-<section class="features">
-  <p class="features-label">O QUE O WINDSOUND FAZ</p>
-  <div class="features-grid">
-
-    <div class="feature-item">
-      <div class="feature-tag">PROPAGAÇÃO</div>
-      <div class="feature-title">Motor ISO 9613-2 completo</div>
-      <div class="feature-desc">Adiv, Aatm, Agr segmentado Gs/Gm/Gr, Aveg, Abar, Cmet por wind shear α, Cdir. Correcção topográfica SRTM GL1 por perfil fonte–receptor.</div>
+      <div class="logos-strip">
+        <span class="chip">ISO 9613-2</span>
+        <span class="chip">ABNT NBR 10151</span>
+        <span class="chip">Monte Carlo climatológico</span>
+        <span class="chip">NASA POWER ERA5</span>
+        <span class="chip">Smart curtailment</span>
+      </div>
     </div>
 
-    <div class="feature-item">
-      <div class="feature-tag">PROBABILÍSTICO</div>
-      <div class="feature-title">Monte Carlo Climatológico ERA5</div>
-      <div class="feature-desc">Replay determinístico ponderado com 5 anos de dados NASA POWER. P(exc.) nocturna real · Lnight · Lden por receptor. Não apenas o pior caso.</div>
+    <div class="hero-visual">
+      <img src="windsound_heatmap_annotated.jpg" alt="Mapa de propagação sonora do WindSound com turbinas e receptores">
+      <div class="floating-card">
+        <div class="kicker">Visão operacional</div>
+        <strong>Do mapa à ação</strong>
+        <p>
+          Não basta simular ruído. O valor está em transformar modelagem ambiental em
+          decisão operacional clara, auditável e economicamente defensável.
+        </p>
+      </div>
     </div>
-
-    <div class="feature-item">
-      <div class="feature-tag">OPERACIONAL</div>
-      <div class="feature-title">SmartCurtailment Climatológico</div>
-      <div class="feature-desc">Identifica a prescrição de menor AEP loss por pesquisa exaustiva. Resultado: turbinas, janela horária, condição meteo, perda energética auditável.</div>
-    </div>
-
-    <div class="feature-item">
-      <div class="feature-tag">RELATÓRIO</div>
-      <div class="feature-title">EIA completo em PDF automático</div>
-      <div class="feature-desc">17 capítulos gerados automaticamente. Análise espectral por banda de oitava · Shadow flicker · Avaliação de impacto integrado · Disclaimer legal.</div>
-    </div>
-
   </div>
 </section>
 
-<!-- Footer -->
+<section id="problema">
+  <div class="container">
+    <div class="eyebrow">A realidade atual</div>
+    <h2 class="section-title">Muitos estudos ainda dizem onde há impacto. Poucos dizem o que fazer.</h2>
+    <p class="section-sub">
+      Em muitos projetos eólicos, as medidas de mitigação continuam excessivamente conservadoras:
+      curtailment amplo, baixa granularidade e pouca conexão entre modelagem, operação e perda de energia.
+    </p>
+
+    <div class="problem-grid">
+      <div class="card">
+        <div class="tag">Conservadorismo</div>
+        <h3>Curtailment blanket</h3>
+        <p>Reduções homogêneas em várias turbinas, mesmo quando poucas unidades explicam a maior parte do impacto.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Baixa granularidade</div>
+        <h3>Pouca explicabilidade</h3>
+        <p>O estudo aponta excedência, mas não mostra com clareza quais turbinas, quais condições e quais horas são críticas.</p>
+      </div>
+      <div class="card">
+        <div class="tag">Valor perdido</div>
+        <h3>Energia deixada na mesa</h3>
+        <p>Sem uma prescrição operacional precisa, o trade-off entre compliance e produção fica pior do que precisa ser.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="produto">
+  <div class="container">
+    <div class="eyebrow">O produto</div>
+    <h2 class="section-title">Uma plataforma para modelar, explicar e otimizar decisões ambientais.</h2>
+    <p class="section-sub">
+      O WindSound combina modelagem acústica, análise probabilística e inteligência operacional
+      para transformar um estudo técnico em uma recomendação prática.
+    </p>
+
+    <div class="product-flow">
+      <div class="product-shot">
+        <img src="windsound_heatmap_annotated.jpg" alt="Heatmap acústico do WindSound">
+        <div class="product-copy">
+          <div class="step">Etapa 01 — Identify</div>
+          <h3>Veja onde o risco realmente aparece</h3>
+          <p>Mapa interativo com curvas de propagação, receptores e leitura imediata das zonas críticas.</p>
+          <span class="image-note">Heatmap + receptores + isolinhas</span>
+        </div>
+      </div>
+
+      <div class="product-shot">
+        <img src="windsound_contribution_annotated.jpg" alt="Painel de contribuição por turbina do WindSound">
+        <div class="product-copy">
+          <div class="step">Etapa 02 — Understand</div>
+          <h3>Entenda quais turbinas explicam o impacto</h3>
+          <p>Análise por turbina para priorizar ações, justificar escolhas e reduzir decisões cegas.</p>
+          <span class="image-note">Granularidade + explicabilidade</span>
+        </div>
+      </div>
+
+      <div class="product-shot">
+        <img src="windsound_optimization_annotated.jpg" alt="Painel de prescrição operacional do WindSound">
+        <div class="product-copy">
+          <div class="step">Etapa 03 — Optimize</div>
+          <h3>Aplique mitigação direcionada</h3>
+          <p>Prescrição operacional por janela horária, meteorologia e perda estimada de AEP.</p>
+          <span class="image-note">Compliance com menor custo operacional</span>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container solution-grid">
+    <div>
+      <div class="eyebrow">Como o WindSound gera valor</div>
+      <h2 class="section-title">Menos suposição. Mais decisão auditável.</h2>
+
+      <div class="stack">
+        <div class="stack-item">
+          <div class="num">01</div>
+          <div>
+            <h4>Modelagem completa</h4>
+            <p>Motor ISO 9613-2 com leitura espacial clara, pronto para análise de receptores, propagação e risco operacional.</p>
+          </div>
+        </div>
+
+        <div class="stack-item">
+          <div class="num">02</div>
+          <div>
+            <h4>Análise climatológica</h4>
+            <p>Monte Carlo climatológico e replay ponderado com dados reais, para sair do “pior caso único” e entrar em exposição mais realista.</p>
+          </div>
+        </div>
+
+        <div class="stack-item">
+          <div class="num">03</div>
+          <div>
+            <h4>Prescrição operacional</h4>
+            <p>O output deixa de ser apenas “há excedência” e passa a ser “qual é a melhor ação, quando e em quais turbinas”.</p>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="tag">Exemplo de valor</div>
+      <h3>O produto não termina no mapa.</h3>
+      <p>O diferencial está em conectar análise técnica com decisão operacional e impacto econômico.</p>
+
+      <div class="metric-boxes">
+        <div class="metric">
+          <div class="k">Menor AEP loss</div>
+          <div class="v">Targeted</div>
+        </div>
+        <div class="metric">
+          <div class="k">Mitigação</div>
+          <div class="v">Auditável</div>
+        </div>
+        <div class="metric">
+          <div class="k">Leitura</div>
+          <div class="v">Por turbina</div>
+        </div>
+        <div class="metric">
+          <div class="k">Output</div>
+          <div class="v">Actionable</div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="publicos">
+  <div class="container">
+    <div class="eyebrow">Aplicações</div>
+    <h2 class="section-title">Desenvolvido para quem precisa decidir sob pressão técnica e regulatória.</h2>
+    <p class="section-sub">
+      O WindSound foi pensado para equipes que precisam transformar modelagem ambiental em decisão operacional, plano de monitoramento e documentação defensável.
+    </p>
+
+    <div class="audience-grid">
+      <div class="card">
+        <div class="tag">Developers</div>
+        <h3>Projetos e operação</h3>
+        <ul>
+          <li>Identificar receptores e turbinas críticas</li>
+          <li>Reduzir curtailment desnecessário</li>
+          <li>Melhorar o trade-off entre compliance e produção</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="tag">Consultorias ambientais</div>
+        <h3>EIA mais rápido, estruturado e defensável</h3>
+        <ul>
+          <li>Planejar campanhas de ruído de fundo com mais critério</li>
+          <li>Gerar relatórios e anexos mais estruturados</li>
+          <li>Apresentar racional técnico com mais clareza para cliente e órgão</li>
+        </ul>
+      </div>
+
+      <div class="card">
+        <div class="tag">Stakeholders técnicos</div>
+        <h3>Explicabilidade para decisão</h3>
+        <ul>
+          <li>Visualizar contribuição por turbina</li>
+          <li>Comparar cenários e prescrições</li>
+          <li>Suportar discussões internas e regulatórias</li>
+        </ul>
+      </div>
+    </div>
+  </div>
+
+</section>
+
+<section class="product" id="ambiental">
+  <div class="container">
+    <div class="eyebrow">Environmental planning</div>
+    <h2 class="section-title">Planejamento de monitoramento para a fase EIA, antes mesmo da implantação.</h2>
+    <p class="section-sub">
+      Além da modelagem e da mitigação operacional, o WindSound apoia consultorias ambientais na definição de onde, quando e como medir o ruído de fundo. A seleção dos pontos combina cobertura acústica, distribuição espacial e população potencialmente afetada para produzir campanhas mais representativas e defensáveis.
+    </p>
+
+    <div class="product-grid">
+      <div class="card media-card">
+        <img src="windsound_monitoring_plan_annotated.jpg" alt="Plano de monitoramento de ruído de fundo com pontos otimizados de medição no WindSound">
+      </div>
+
+      <div class="card">
+        <div class="tag">For environmental consultancies</div>
+        <h3>Background noise monitoring, optimized.</h3>
+        <p>
+          Em vez de distribuir pontos de medição de forma arbitrária, o WindSound propõe uma lógica orientada por dados para suportar a fase pré-implantação do EIA.
+        </p>
+
+        <div class="stack-list">
+          <div class="stack-item">
+            <div class="num">01</div>
+            <div>
+              <h4>Cobertura acústica</h4>
+              <p>Prioriza áreas com maior relevância de exposição e excedência potencial, em vez de apenas repetir pontos convencionais.</p>
+            </div>
+          </div>
+
+          <div class="stack-item">
+            <div class="num">02</div>
+            <div>
+              <h4>Distribuição espacial balanceada</h4>
+              <p>Usa clusterização para evitar redundância e melhorar a cobertura do sítio com uma campanha mais enxuta e representativa.</p>
+            </div>
+          </div>
+
+          <div class="stack-item">
+            <div class="num">03</div>
+            <div>
+              <h4>População afetada</h4>
+              <p>Inclui peso populacional e sensibilidade dos receptores para orientar medições onde a representatividade regulatória mais importa.</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="proof">
+  <div class="container proof-grid">
+    <div>
+      <div class="eyebrow">Credibilidade técnica</div>
+      <h2 class="section-title">Construído para o mundo real de licenciamento e operação.</h2>
+      <p class="section-sub">
+        O posicionamento do WindSound é simples: combinar rigor técnico com uma interface voltada para ação.
+      </p>
+    </div>
+
+    <div class="proof-list">
+      <div class="proof-item">
+        <strong>ISO 9613-2 e camadas de propagação</strong>
+        <span>Base sólida para modelagem de impacto acústico e leitura espacial do problema.</span>
+      </div>
+      <div class="proof-item">
+        <strong>Dados climatológicos reais</strong>
+        <span>Análise além do pior caso, com abordagem mais compatível com operação real e exposição anual.</span>
+      </div>
+      <div class="proof-item">
+        <strong>Output operacional</strong>
+        <span>Prescrições com janela horária, condição meteorológica e estimativa de perda energética.</span>
+      </div>
+      <div class="proof-item">
+        <strong>Explicabilidade</strong>
+        <span>Painéis que ajudam a entender por que a recomendação existe — e não apenas qual é a resposta.</span>
+      </div>
+      <div class="proof-item">
+        <strong>Suporte ao EIA pré-implantação</strong>
+        <span>Planejamento de monitoramento de ruído de fundo com lógica espacial, cobertura acústica e priorização de receptores.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section>
+  <div class="container">
+    <div class="eyebrow">Como funciona</div>
+    <h2 class="section-title">Da entrada técnica à recomendação operacional em quatro etapas.</h2>
+
+    <div class="steps-grid">
+      <div class="card step-card">
+        <div class="mini">01</div>
+        <h4>Modelar</h4>
+        <p>Executar a propagação acústica com base em layout, receptores e parâmetros do projeto.</p>
+      </div>
+      <div class="card step-card">
+        <div class="mini">02</div>
+        <h4>Detectar</h4>
+        <p>Identificar receptores críticos, níveis, margens e zonas onde o risco realmente se concentra.</p>
+      </div>
+      <div class="card step-card">
+        <div class="mini">03</div>
+        <h4>Explicar</h4>
+        <p>Mostrar contribuição por turbina e condições relevantes para tornar a análise defensável.</p>
+      </div>
+      <div class="card step-card">
+        <div class="mini">04</div>
+        <h4>Otimizar</h4>
+        <p>Propor mitigação direcionada com menor perda de produção e melhor justificativa técnica.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="faq">
+  <div class="container">
+    <div class="eyebrow">FAQ</div>
+    <h2 class="section-title">Perguntas frequentes</h2>
+
+    <div class="faq-grid">
+      <div class="card faq-item">
+        <h4>O WindSound é uma ferramenta só de visualização?</h4>
+        <p>Não. O mapa é apenas a entrada visual. O valor do produto está em explicar o impacto e propor ações direcionadas.</p>
+      </div>
+      <div class="card faq-item">
+        <h4>Serve apenas para consultorias?</h4>
+        <p>Não. O produto foi pensado tanto para consultorias quanto para developers e equipes técnicas que precisam decidir ou justificar medidas operacionais.</p>
+      </div>
+      <div class="card faq-item">
+        <h4>O foco é compliance ou otimização?</h4>
+        <p>Os dois. A proposta do WindSound é reduzir a distância entre exigência ambiental e eficiência operacional.</p>
+      </div>
+      <div class="card faq-item">
+        <h4>Já é possível solicitar uma demo?</h4>
+        <p>Sim. Estamos abrindo conversas com parceiros, consultorias e empresas interessadas em pilotos e demonstrações.</p>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section class="cta-section" id="demo">
+  <div class="container">
+    <div class="cta-box">
+      <div>
+        <div class="eyebrow">Solicitar demo</div>
+        <h2>Veja como o WindSound transforma modelagem acústica em decisão operacional e suporte ambiental para EIA.</h2>
+        <p>
+          Se você atua com desenvolvimento eólico, consultoria ou licenciamento, faz sentido conversar.
+          Podemos mostrar a plataforma, discutir um piloto e explorar o encaixe no seu contexto.
+        </p>
+      </div>
+
+      <div class="form-card">
+        <div class="form-title">▸ SOLICITAR DEMO GRATUITA</div>
+
+        <form id="lead-form">
+          <div class="field">
+            <label>NOME COMPLETO</label>
+            <input type="text" name="nome" placeholder="Thiago Lefebure" required>
+          </div>
+          <div class="field">
+            <label>EMAIL PROFISSIONAL</label>
+            <input type="email" name="email" placeholder="thiago@empresa.com.br" required>
+          </div>
+          <div class="field">
+            <label>EMPRESA</label>
+            <input type="text" name="empresa" placeholder="Consultoria / Developer eólico" required>
+          </div>
+          <div class="field">
+            <label>PERFIL</label>
+            <select name="perfil" required>
+              <option value="" disabled selected>Selecionar</option>
+              <option value="consultoria">Consultoria ambiental</option>
+              <option value="developer">Developer eólico</option>
+              <option value="operacao">Operação / Asset management</option>
+              <option value="orgao">Órgão ambiental</option>
+              <option value="outro">Outro</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>INTERESSE PRINCIPAL</label>
+            <select name="interesse" required>
+              <option value="" disabled selected>Selecionar</option>
+              <option value="compliance">Compliance e licenciamento</option>
+              <option value="curtailment">Otimização de curtailment</option>
+              <option value="relatorios">Automação de relatórios</option>
+              <option value="piloto">Projeto piloto</option>
+            </select>
+          </div>
+          <div class="field">
+            <label>MENSAGEM</label>
+            <textarea name="mensagem" placeholder="Conte brevemente o seu contexto ou interesse."></textarea>
+          </div>
+          <button type="submit" class="submit-btn">Solicitar demo →</button>
+        </form>
+
+        <div class="success-msg" id="success">
+          <div class="check">✓</div>
+          <h3>Pedido recebido.</h3>
+          <p style="color:var(--muted);">Entraremos em contato em até 24 horas para agendar a sua demo.</p>
+        </div>
+
+        <p class="form-note">Sem compromisso · Demo de 30 min por videochamada</p>
+      </div>
+    </div>
+  </div>
+</section>
+
 <footer>
-  <a href="#" class="logo">
-    <div class="logo-icon">
+  <div class="container footer-grid">
+    <a href="#" class="logo">
       <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
-        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2" fill="none"/>
-        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" fill="none" opacity="0.6"/>
-        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8" fill="none"/>
+        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2"/>
+        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" opacity="0.6"/>
+        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8"/>
         <line x1="2" y1="14" x2="26" y2="14" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
         <line x1="14" y1="2" x2="14" y2="26" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
       </svg>
+      <div class="logo-text-wrap">
+        <span class="logo-wordmark">WIND<span>SOUND</span></span>
+        <span class="logo-sub">ACOUSTIC IMPACT INTELLIGENCE</span>
+      </div>
+    </a>
+
+    <div class="footer-links">
+      <a href="mailto:thiago.lefebure@windsound.app">thiago.lefebure@windsound.app</a>
+      <a href="#demo">Solicitar demo</a>
     </div>
-    <div class="logo-text-wrap">
-      <span class="logo-wordmark">WIND<span>SOUND</span></span>
-      <span class="logo-sub">ACOUSTIC IMPACT MODELING</span>
-    </div>
-  </a>
-  <div class="footer-links">
-    <a href="mailto:thiago.lefebure@windsound.app">thiago.lefebure@windsound.app</a>
-    <a href="#demo">Solicitar demo</a>
   </div>
 </footer>
 
@@ -609,35 +742,37 @@
 
     const data = new FormData(this);
     const payload = {
-      nome:    data.get('nome'),
-      email:   data.get('email'),
+      nome: data.get('nome'),
+      email: data.get('email'),
       empresa: data.get('empresa'),
-      perfil:  data.get('perfil'),
-      data:    new Date().toISOString(),
+      perfil: data.get('perfil'),
+      interesse: data.get('interesse'),
+      mensagem: data.get('mensagem'),
+      data: new Date().toISOString(),
     };
 
-    // Envia para Formspree (substitui YOUR_FORM_ID pelo teu ID)
     fetch('https://formspree.io/f/mbdqjngb', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
       body: JSON.stringify(payload),
     })
-    .then(r => {
+    .then(() => {
       document.getElementById('lead-form').style.display = 'none';
       document.getElementById('success').style.display = 'block';
     })
     .catch(() => {
-      // Fallback: mostra sucesso de qualquer forma
       document.getElementById('lead-form').style.display = 'none';
       document.getElementById('success').style.display = 'block';
     });
   });
 
-  // Smooth scroll para #demo
-  document.querySelectorAll('a[href="#demo"]').forEach(a => {
+  document.querySelectorAll('a[href^="#"]').forEach(a => {
     a.addEventListener('click', e => {
-      e.preventDefault();
-      document.getElementById('demo').scrollIntoView({ behavior: 'smooth' });
+      const id = a.getAttribute('href');
+      if (id.length > 1 && document.querySelector(id)) {
+        e.preventDefault();
+        document.querySelector(id).scrollIntoView({ behavior: 'smooth' });
+      }
     });
   });
 </script>
