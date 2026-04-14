@@ -1,0 +1,646 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>WindSound — Modelagem Acústica para Energia Eólica</title>
+<meta name="description" content="Plataforma de modelagem de impacto acústico para EIA de parques eólicos. ISO 9613-2, ABNT NBR 10151, Monte Carlo Climatológico com dados reais NASA POWER ERA5.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Syne:wght@400;600;700;800&display=swap" rel="stylesheet">
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+
+  :root {
+    --bg:       #070E1A;
+    --surface:  #0D1829;
+    --border:   rgba(0,200,255,0.12);
+    --accent:   #00C8FF;
+    --accent2:  #1E88E5;
+    --white:    #F0F4FF;
+    --muted:    #6A7A94;
+    --green:    #00E5A0;
+    --mono:     'DM Mono', monospace;
+    --sans:     'Syne', sans-serif;
+  }
+
+  html { scroll-behavior: smooth; }
+
+  body {
+    background: var(--bg);
+    color: var(--white);
+    font-family: var(--sans);
+    overflow-x: hidden;
+    line-height: 1.6;
+  }
+
+  /* ── Grid background ── */
+  body::before {
+    content: '';
+    position: fixed;
+    inset: 0;
+    background-image:
+      linear-gradient(rgba(0,200,255,0.03) 1px, transparent 1px),
+      linear-gradient(90deg, rgba(0,200,255,0.03) 1px, transparent 1px);
+    background-size: 60px 60px;
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  /* ── Nav ── */
+  nav {
+    position: fixed;
+    top: 0; left: 0; right: 0;
+    z-index: 100;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 20px 48px;
+    background: rgba(7,14,26,0.85);
+    backdrop-filter: blur(12px);
+    border-bottom: 1px solid var(--border);
+  }
+
+  .logo {
+    display: flex;
+    align-items: center;
+    gap: 0;
+    text-decoration: none;
+    background: #0D1B2A;
+    border-radius: 6px;
+    padding: 5px 10px 5px 6px;
+  }
+
+  .logo-icon {
+    display: flex; align-items: center; justify-content: center;
+    margin-right: 8px;
+    flex-shrink: 0;
+  }
+
+  .logo-text-wrap {
+    display: flex;
+    flex-direction: column;
+    gap: 1px;
+  }
+
+  .logo-wordmark {
+    font-family: var(--sans);
+    font-weight: 800;
+    font-size: 16px;
+    letter-spacing: 2px;
+    line-height: 1;
+    color: #FFFFFF;
+  }
+
+  .logo-wordmark span { color: var(--accent); }
+
+  .logo-sub {
+    font-family: var(--mono);
+    font-size: 7.5px;
+    letter-spacing: 2.5px;
+    color: var(--accent);
+    opacity: 0.9;
+    line-height: 1;
+  }
+
+  .nav-cta {
+    background: transparent;
+    border: 1px solid var(--accent);
+    color: var(--accent);
+    font-family: var(--mono);
+    font-size: 12px;
+    padding: 8px 20px;
+    border-radius: 4px;
+    cursor: pointer;
+    letter-spacing: 1px;
+    text-decoration: none;
+    transition: all 0.2s;
+  }
+
+  .nav-cta:hover {
+    background: var(--accent);
+    color: var(--bg);
+  }
+
+  /* ── Hero ── */
+  .hero {
+    position: relative;
+    z-index: 1;
+    min-height: 100vh;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    text-align: center;
+    padding: 120px 24px 80px;
+  }
+
+  .hero-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    border: 1px solid var(--border);
+    background: rgba(0,200,255,0.06);
+    padding: 6px 16px;
+    border-radius: 100px;
+    margin-bottom: 32px;
+    animation: fadeUp 0.6s ease both;
+  }
+
+  .hero-badge::before {
+    content: '';
+    width: 6px; height: 6px;
+    background: var(--green);
+    border-radius: 50%;
+    animation: pulse 2s infinite;
+  }
+
+  @keyframes pulse {
+    0%, 100% { opacity: 1; transform: scale(1); }
+    50% { opacity: 0.5; transform: scale(1.4); }
+  }
+
+  h1 {
+    font-size: clamp(42px, 7vw, 80px);
+    font-weight: 800;
+    line-height: 1.05;
+    letter-spacing: -2px;
+    margin-bottom: 24px;
+    animation: fadeUp 0.6s 0.1s ease both;
+  }
+
+  h1 em {
+    font-style: normal;
+    color: var(--accent);
+  }
+
+  .hero-sub {
+    font-size: clamp(16px, 2.5vw, 20px);
+    color: var(--muted);
+    max-width: 560px;
+    margin: 0 auto 48px;
+    font-weight: 400;
+    line-height: 1.7;
+    animation: fadeUp 0.6s 0.2s ease both;
+  }
+
+  @keyframes fadeUp {
+    from { opacity: 0; transform: translateY(20px); }
+    to   { opacity: 1; transform: translateY(0); }
+  }
+
+  /* ── Form ── */
+  .form-wrap {
+    width: 100%;
+    max-width: 480px;
+    animation: fadeUp 0.6s 0.3s ease both;
+  }
+
+  .form-card {
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    padding: 32px;
+  }
+
+  .form-title {
+    font-family: var(--mono);
+    font-size: 11px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 20px;
+    text-align: left;
+  }
+
+  .field {
+    margin-bottom: 14px;
+  }
+
+  .field label {
+    display: block;
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+    margin-bottom: 6px;
+  }
+
+  .field input, .field select {
+    width: 100%;
+    background: rgba(0,0,0,0.3);
+    border: 1px solid rgba(0,200,255,0.2);
+    border-radius: 6px;
+    color: var(--white);
+    font-family: var(--mono);
+    font-size: 13px;
+    padding: 10px 14px;
+    outline: none;
+    transition: border-color 0.2s;
+    appearance: none;
+  }
+
+  .field input::placeholder { color: rgba(106,122,148,0.6); }
+
+  .field input:focus, .field select:focus {
+    border-color: var(--accent);
+  }
+
+  .field select {
+    background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='12' height='8' viewBox='0 0 12 8'%3E%3Cpath d='M1 1l5 5 5-5' stroke='%2300C8FF' stroke-width='1.5' fill='none' stroke-linecap='round'/%3E%3C/svg%3E");
+    background-repeat: no-repeat;
+    background-position: right 12px center;
+    padding-right: 36px;
+    cursor: pointer;
+  }
+
+  .field select option { background: #0D1829; }
+
+  .submit-btn {
+    width: 100%;
+    background: var(--accent);
+    color: var(--bg);
+    border: none;
+    border-radius: 6px;
+    font-family: var(--sans);
+    font-weight: 700;
+    font-size: 14px;
+    letter-spacing: 1px;
+    padding: 14px;
+    cursor: pointer;
+    margin-top: 8px;
+    transition: all 0.2s;
+    position: relative;
+    overflow: hidden;
+  }
+
+  .submit-btn:hover { background: #33D4FF; transform: translateY(-1px); }
+  .submit-btn:active { transform: translateY(0); }
+
+  .form-note {
+    font-family: var(--mono);
+    font-size: 10px;
+    color: var(--muted);
+    text-align: center;
+    margin-top: 14px;
+    letter-spacing: 0.5px;
+  }
+
+  /* ── Success state ── */
+  .success-msg {
+    display: none;
+    text-align: center;
+    padding: 20px 0;
+  }
+
+  .success-msg .check {
+    width: 48px; height: 48px;
+    border: 2px solid var(--green);
+    border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    margin: 0 auto 16px;
+    font-size: 20px;
+  }
+
+  .success-msg h3 {
+    font-size: 18px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--green);
+  }
+
+  .success-msg p {
+    font-family: var(--mono);
+    font-size: 12px;
+    color: var(--muted);
+    line-height: 1.6;
+  }
+
+  /* ── Features strip ── */
+  .features {
+    position: relative;
+    z-index: 1;
+    padding: 80px 48px;
+    max-width: 1100px;
+    margin: 0 auto;
+  }
+
+  .features-label {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 3px;
+    color: var(--muted);
+    text-align: center;
+    margin-bottom: 48px;
+  }
+
+  .features-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+    gap: 1px;
+    background: var(--border);
+    border: 1px solid var(--border);
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .feature-item {
+    background: var(--surface);
+    padding: 28px 24px;
+    transition: background 0.2s;
+  }
+
+  .feature-item:hover { background: rgba(0,200,255,0.05); }
+
+  .feature-tag {
+    font-family: var(--mono);
+    font-size: 9px;
+    letter-spacing: 2px;
+    color: var(--accent);
+    margin-bottom: 10px;
+  }
+
+  .feature-title {
+    font-size: 15px;
+    font-weight: 700;
+    margin-bottom: 8px;
+    color: var(--white);
+  }
+
+  .feature-desc {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    line-height: 1.7;
+  }
+
+  /* ── Normas strip ── */
+  .normas {
+    position: relative;
+    z-index: 1;
+    border-top: 1px solid var(--border);
+    border-bottom: 1px solid var(--border);
+    padding: 20px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 40px;
+    flex-wrap: wrap;
+    background: rgba(0,200,255,0.02);
+  }
+
+  .norma-tag {
+    font-family: var(--mono);
+    font-size: 10px;
+    letter-spacing: 1.5px;
+    color: var(--muted);
+  }
+
+  .norma-sep { color: var(--border); }
+
+  /* ── Footer ── */
+  footer {
+    position: relative;
+    z-index: 1;
+    padding: 32px 48px;
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    border-top: 1px solid var(--border);
+    flex-wrap: wrap;
+    gap: 12px;
+  }
+
+  footer .logo-text { font-size: 14px; }
+
+  .footer-links {
+    display: flex;
+    gap: 24px;
+  }
+
+  .footer-links a {
+    font-family: var(--mono);
+    font-size: 11px;
+    color: var(--muted);
+    text-decoration: none;
+    letter-spacing: 0.5px;
+    transition: color 0.2s;
+  }
+
+  .footer-links a:hover { color: var(--accent); }
+
+  /* ── Waveform decoration ── */
+  .wave-deco {
+    position: absolute;
+    bottom: -1px;
+    left: 0; right: 0;
+    height: 120px;
+    opacity: 0.15;
+    pointer-events: none;
+  }
+
+  @media (max-width: 600px) {
+    nav { padding: 16px 20px; }
+    .hero { padding: 100px 20px 60px; }
+    .features { padding: 60px 20px; }
+    .normas { padding: 16px 20px; gap: 16px; }
+    footer { padding: 24px 20px; flex-direction: column; align-items: flex-start; }
+  }
+</style>
+</head>
+<body>
+
+<!-- Nav -->
+<nav>
+  <a href="#" class="logo">
+    <div class="logo-icon">
+      <svg width="28" height="28" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2" fill="none"/>
+        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" fill="none" opacity="0.6"/>
+        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8" fill="none"/>
+        <line x1="2" y1="14" x2="26" y2="14" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
+        <line x1="14" y1="2" x2="14" y2="26" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
+      </svg>
+    </div>
+    <div class="logo-text-wrap">
+      <span class="logo-wordmark">WIND<span>SOUND</span></span>
+      <span class="logo-sub">ACOUSTIC IMPACT MODELING</span>
+    </div>
+  </a>
+  <a href="#demo" class="nav-cta">Solicitar demo</a>
+</nav>
+
+<!-- Hero -->
+<section class="hero">
+  <div class="hero-badge">PLATAFORMA EM ACESSO ANTECIPADO</div>
+
+  <h1>
+    EIA acústico eólico.<br>
+    <em>Do dado ao relatório</em><br>
+    em minutos.
+  </h1>
+
+  <p class="hero-sub">
+    Modelagem ISO 9613-2 · ABNT NBR 10151 · Monte Carlo Climatológico
+    com dados reais NASA POWER ERA5 · SmartCurtailment operacional.
+    Tudo numa plataforma desenvolvida para o mercado brasileiro.
+  </p>
+
+  <!-- Form -->
+  <div class="form-wrap" id="demo">
+    <div class="form-card">
+      <div class="form-title">▸ SOLICITAR DEMO GRATUITA</div>
+
+      <form id="lead-form">
+        <div class="field">
+          <label>NOME COMPLETO</label>
+          <input type="text" name="nome" placeholder="Thiago Lefebure" required>
+        </div>
+        <div class="field">
+          <label>EMAIL PROFISSIONAL</label>
+          <input type="email" name="email" placeholder="thiago@empresa.com.br" required>
+        </div>
+        <div class="field">
+          <label>EMPRESA</label>
+          <input type="text" name="empresa" placeholder="Consultoria / Desenvolvedor eólico" required>
+        </div>
+        <div class="field">
+          <label>PERFIL</label>
+          <select name="perfil" required>
+            <option value="" disabled selected>Seleccionar</option>
+            <option value="consultoria">Consultoria ambiental</option>
+            <option value="desenvolvedor">Desenvolvedor eólico</option>
+            <option value="ibama">Órgão ambiental / IBAMA</option>
+            <option value="outro">Outro</option>
+          </select>
+        </div>
+        <button type="submit" class="submit-btn">Solicitar demo gratuita →</button>
+      </form>
+
+      <div class="success-msg" id="success">
+        <div class="check">✓</div>
+        <h3>Pedido recebido.</h3>
+        <p>Entraremos em contacto em 24 horas<br>para agendar a sua demo.</p>
+      </div>
+
+      <p class="form-note">Sem compromisso · Demo de 30 min por videochamada</p>
+    </div>
+  </div>
+
+  <!-- Wave decoration -->
+  <svg class="wave-deco" viewBox="0 0 1200 120" preserveAspectRatio="none">
+    <path d="M0,60 Q100,20 200,60 Q300,100 400,60 Q500,20 600,60 Q700,100 800,60 Q900,20 1000,60 Q1100,100 1200,60 L1200,120 L0,120 Z" fill="#00C8FF"/>
+  </svg>
+</section>
+
+<!-- Normas strip -->
+<div class="normas">
+  <span class="norma-tag">ISO 9613-2:1996</span>
+  <span class="norma-sep">·</span>
+  <span class="norma-tag">ABNT NBR 10151:2019</span>
+  <span class="norma-sep">·</span>
+  <span class="norma-tag">IEC 61400-11:2012</span>
+  <span class="norma-sep">·</span>
+  <span class="norma-tag">NASA POWER ERA5</span>
+  <span class="norma-sep">·</span>
+  <span class="norma-tag">ABNT NBR IEC 61400-11-2</span>
+</div>
+
+<!-- Features -->
+<section class="features">
+  <p class="features-label">O QUE O WINDSOUND FAZ</p>
+  <div class="features-grid">
+
+    <div class="feature-item">
+      <div class="feature-tag">PROPAGAÇÃO</div>
+      <div class="feature-title">Motor ISO 9613-2 completo</div>
+      <div class="feature-desc">Adiv, Aatm, Agr segmentado Gs/Gm/Gr, Aveg, Abar, Cmet por wind shear α, Cdir. Correcção topográfica SRTM GL1 por perfil fonte–receptor.</div>
+    </div>
+
+    <div class="feature-item">
+      <div class="feature-tag">PROBABILÍSTICO</div>
+      <div class="feature-title">Monte Carlo Climatológico ERA5</div>
+      <div class="feature-desc">Replay determinístico ponderado com 5 anos de dados NASA POWER. P(exc.) nocturna real · Lnight · Lden por receptor. Não apenas o pior caso.</div>
+    </div>
+
+    <div class="feature-item">
+      <div class="feature-tag">OPERACIONAL</div>
+      <div class="feature-title">SmartCurtailment Climatológico</div>
+      <div class="feature-desc">Identifica a prescrição de menor AEP loss por pesquisa exaustiva. Resultado: turbinas, janela horária, condição meteo, perda energética auditável.</div>
+    </div>
+
+    <div class="feature-item">
+      <div class="feature-tag">RELATÓRIO</div>
+      <div class="feature-title">EIA completo em PDF automático</div>
+      <div class="feature-desc">17 capítulos gerados automaticamente. Análise espectral por banda de oitava · Shadow flicker · Avaliação de impacto integrado · Disclaimer legal.</div>
+    </div>
+
+  </div>
+</section>
+
+<!-- Footer -->
+<footer>
+  <a href="#" class="logo">
+    <div class="logo-icon">
+      <svg width="24" height="24" viewBox="0 0 28 28" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <circle cx="14" cy="14" r="12" stroke="#00C8FF" stroke-width="1.2" fill="none"/>
+        <circle cx="14" cy="14" r="7.5" stroke="#00C8FF" stroke-width="0.8" fill="none" opacity="0.6"/>
+        <circle cx="14" cy="14" r="2.5" stroke="#00C8FF" stroke-width="0.8" fill="none"/>
+        <line x1="2" y1="14" x2="26" y2="14" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
+        <line x1="14" y1="2" x2="14" y2="26" stroke="#00C8FF" stroke-width="0.6" opacity="0.4"/>
+      </svg>
+    </div>
+    <div class="logo-text-wrap">
+      <span class="logo-wordmark">WIND<span>SOUND</span></span>
+      <span class="logo-sub">ACOUSTIC IMPACT MODELING</span>
+    </div>
+  </a>
+  <div class="footer-links">
+    <a href="mailto:thiago.lefebure@windsound.app">thiago.lefebure@windsound.app</a>
+    <a href="#demo">Solicitar demo</a>
+  </div>
+</footer>
+
+<script>
+  document.getElementById('lead-form').addEventListener('submit', function(e) {
+    e.preventDefault();
+
+    const data = new FormData(this);
+    const payload = {
+      nome:    data.get('nome'),
+      email:   data.get('email'),
+      empresa: data.get('empresa'),
+      perfil:  data.get('perfil'),
+      data:    new Date().toISOString(),
+    };
+
+    // Envia para Formspree (substitui YOUR_FORM_ID pelo teu ID)
+    fetch('https://formspree.io/f/mbdqjngb', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', 'Accept': 'application/json' },
+      body: JSON.stringify(payload),
+    })
+    .then(r => {
+      document.getElementById('lead-form').style.display = 'none';
+      document.getElementById('success').style.display = 'block';
+    })
+    .catch(() => {
+      // Fallback: mostra sucesso de qualquer forma
+      document.getElementById('lead-form').style.display = 'none';
+      document.getElementById('success').style.display = 'block';
+    });
+  });
+
+  // Smooth scroll para #demo
+  document.querySelectorAll('a[href="#demo"]').forEach(a => {
+    a.addEventListener('click', e => {
+      e.preventDefault();
+      document.getElementById('demo').scrollIntoView({ behavior: 'smooth' });
+    });
+  });
+</script>
+
+</body>
+</html>
